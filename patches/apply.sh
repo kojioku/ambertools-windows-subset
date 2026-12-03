@@ -94,6 +94,20 @@ if grep -q '^         if own_handlee: process_stdout.close()$' "$CA"; then
 fi
 grep -n 'if own_handlee: process_stderr.close()' "$CA"
 
+# The decomposition reader keeps one file open per system (DecompOut.decfile) and
+# closes it only on reaching the end of the last file. The binding parser stops
+# reading the receptor's and ligand's files as soon as the complex runs out, so
+# those stay open; Windows then cannot remove them at the clean-up (run
+# 47013651270: WinError 32 on _MMPBSA_ligand_gb.mdout.0). Close all three once
+# the frames are counted (closing a closed file is harmless).
+AO=$SRC/mmpbsa_py/MMPBSA_mods/amber_outputs.py
+if ! grep -q 'for _out in (self.com, self.rec, self.lig)' "$AO"; then
+  n=$(grep -c '^      self.num_com_frames = self.numframes$' "$AO")
+  test "$n" -ge 1
+  sed -i 's/^      self.num_com_frames = self.numframes$/      for _out in (self.com, self.rec, self.lig): _out.decfile.close()\n      self.num_com_frames = self.numframes/' "$AO"
+fi
+grep -n 'for _out in (self.com, self.rec, self.lig)' "$AO"
+
 # MMPBSA.py looks for its programs as AMBERHOME/bin/<name> with no extension,
 # which on Windows is <name>.exe: accept that (Windows starts "sander" as
 # sander.exe, so the path it returns works as it is).

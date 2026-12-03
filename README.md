@@ -25,7 +25,9 @@ minimal set of tools and tests it.
   the "Python programs are disabled" list; mmpbsa_py_energy / mmpbsa_py_nabnmode get the
   MinGW getline header; MMPBSA.py's program lookup accepts `<name>.exe`; and
   `Calculation.run` closes the stderr file it opened (upstream closed stdout twice, which
-  Linux tolerates but Windows does not: the clean-up could not remove the open file)
+  Linux tolerates but Windows does not: the clean-up could not remove the open file);
+  the per-residue decomposition reader closes the receptor's and ligand's output files
+  once the frames are counted (for the same reason)
 - NetCDF: the copy bundled with AmberTools (netcdf-c 4.6.1, netcdf-fortran 4.4.4), not
   MSYS2's. MSYS2's netcdf pulls in HDF5, curl and the AWS SDK (about 40 DLLs), and
   teLeap then failed to start with a missing entry point (0xC0000139)
