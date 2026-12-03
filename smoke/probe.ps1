@@ -11,7 +11,9 @@ $progs = @(
   @{ exe = Join-Path $bin 'sqm.exe'; args = '-h' },
   @{ exe = Join-Path $bin 'wrapped_progs\antechamber.exe'; args = '-h' },
   @{ exe = Join-Path $bin 'wrapped_progs\parmchk2.exe'; args = '-h' },
-  @{ exe = Join-Path $bin 'cpptraj.exe'; args = '--version' }
+  @{ exe = Join-Path $bin 'cpptraj.exe'; args = '--version' },
+  @{ exe = Join-Path $bin 'sander.exe'; args = '--version' },
+  @{ exe = Join-Path $bin 'mmpbsa_py_energy.exe'; args = '' }
 )
 $bad = @()
 foreach ($p in $progs) {

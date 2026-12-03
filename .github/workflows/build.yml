@@ -34,11 +34,17 @@ jobs:
             mingw-w64-ucrt-x86_64-nlopt
             mingw-w64-ucrt-x86_64-python
 
+      - name: Cache the AmberTools tarball
+        uses: actions/cache@v4
+        with:
+          path: at.tar.bz2
+          key: at-${{ env.AT_SHA256 }}
+
       - name: Fetch AmberTools source
         run: |
-          curl -sSL -o at.tar.bz2 "$AT_URL"
+          [ -f at.tar.bz2 ] || curl -sSL -o at.tar.bz2 "$AT_URL"
           echo "$AT_SHA256  at.tar.bz2" | sha256sum -c
-          bunzip2 at.tar.bz2
+          bunzip2 -k at.tar.bz2
           # MSYS2 emulates a symlink by copying its target, which fails when the
           # target comes later in the archive; a second pass finds it in place.
           tar -xf at.tar || echo "first pass left some symlinks unresolved"
@@ -89,7 +95,17 @@ jobs:
       - name: Inspect install
         run: |
           ls -la ambertools-win/bin
-          for e in teLeap antechamber parmchk2 sqm cpptraj; do echo "== $e"; ldd "ambertools-win/bin/$e.exe" | grep -v -i "/c/windows" || true; done
+          for e in teLeap antechamber parmchk2 sqm cpptraj sander mmpbsa_py_energy; do echo "== $e"; ldd "ambertools-win/bin/$e.exe" | grep -v -i "/c/windows" || true; done
+
+      - name: Add MMPBSA.py
+        # BUILD_PYTHON stays off, so the install step does not place MMPBSA.py; it is
+        # plain Python and runs with the user's Python (parmed, numpy), finding
+        # mmpbsa_py_energy / sander / cpptraj in AMBERHOME/bin (patches/apply.sh).
+        run: |
+          M=ambertools26_src/AmberTools/src/mmpbsa_py
+          cp "$M/MMPBSA.py" ambertools-win/bin/
+          cp -r "$M/MMPBSA_mods" ambertools-win/bin/
+          ls ambertools-win/bin/mmpbsa_py_energy.exe ambertools-win/bin/sander.exe ambertools-win/bin/MMPBSA.py
 
       - name: Bundle runtime DLLs
         run: bash smoke/bundle_dlls.sh "$GITHUB_WORKSPACE/ambertools-win"
@@ -105,6 +121,31 @@ jobs:
           export AMBERHOME="$GITHUB_WORKSPACE/ambertools-win"
           export PATH="$AMBERHOME/bin:$PATH"
           bash smoke/run.sh "$GITHUB_WORKSPACE/smoke-out"
+
+      - name: MMPBSA.py inputs
+        run: |
+          export AMBERHOME="$GITHUB_WORKSPACE/ambertools-win"
+          bash smoke/mmpbsa/make_inputs.sh "$GITHUB_WORKSPACE/mmpbsa-in"
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: mmpbsa
+          create-args: python=3.11 parmed numpy
+          init-shell: powershell
+
+      - name: MMPBSA.py check (Windows Python, PATH cut down)
+        shell: pwsh
+        run: python smoke/mmpbsa/run_mmpbsa.py "$env:GITHUB_WORKSPACE\ambertools-win" "$env:GITHUB_WORKSPACE\mmpbsa-in" "$env:GITHUB_WORKSPACE\mmpbsa-out"
+
+      - name: Upload MMPBSA.py outputs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: mmpbsa-windows
+          path: |
+            mmpbsa-in
+            mmpbsa-out
+          if-no-files-found: ignore
 
       - name: Upload smoke outputs
         if: always()
@@ -168,9 +209,99 @@ jobs:
           cd "$GITHUB_WORKSPACE" && zip -qr ambertools26-win64-subset.zip ambertools-win
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/teLeap.exe"
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/cpptraj.exe"
+          unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/mmpbsa_py_energy.exe"
+          unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/MMPBSA.py"
+          unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/MMPBSA_mods/main.py"
           ls -la ambertools26-win64-subset.zip
 
       - uses: actions/upload-artifact@v5
         with:
           name: ambertools26-win64-subset
           path: ambertools26-win64-subset.zip
+
+  linux:
+    # The same tarball, patches and tool list built on Linux, and the same MMPBSA.py
+    # check, so the Windows numbers have something to be compared with in this run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      AT_URL: https://ambermd.org/downloads/ambertools26_rc7.tar.bz2
+      AT_SHA256: 5d46eef3c2bb7d5bf9e8c0c38add34406ea67e3f0e4097ac9d11d8a544538c9c
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gfortran cmake flex bison patch libbz2-dev zlib1g-dev libopenblas-dev libfftw3-dev libarpack2-dev libnlopt-dev
+      - name: Cache the AmberTools tarball
+        uses: actions/cache@v4
+        with:
+          path: at.tar.bz2
+          key: at-${{ env.AT_SHA256 }}
+      - name: Fetch AmberTools source
+        run: |
+          [ -f at.tar.bz2 ] || curl -sSL -o at.tar.bz2 "$AT_URL"
+          echo "$AT_SHA256  at.tar.bz2" | sha256sum -c
+          tar -xjf at.tar.bz2
+      - name: Apply the same source fixes
+        run: bash patches/apply.sh
+      - name: Configure and build
+        run: |
+          mkdir build && cd build
+          cmake ../ambertools26_src \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/ambertools-linux" \
+            -DCOMPILER=GNU -DMPI=FALSE -DCUDA=FALSE -DOPENMP=FALSE \
+            -DBUILD_PYTHON=FALSE -DBUILD_PERL=FALSE -DBUILD_GUI=FALSE \
+            -DCHECK_UPDATES=FALSE -DDOWNLOAD_MINICONDA=FALSE -DINSTALL_TESTS=FALSE \
+            "-DDISABLE_TOOLS=$(cat ../disable_tools.txt)" \
+            "-DFORCE_DISABLE_LIBS=boost;tng_io" \
+            "-DFORCE_INTERNAL_LIBS=netcdf;netcdf-fortran" > configure.log 2>&1 || { tail -80 configure.log; exit 1; }
+          sed 's/\x1b\[[0-9;]*m//g' configure.log | grep -A1 "Building Tools:"
+          make -j4 install > build.log 2>&1 || { grep -nE "error:|Error [0-9]+" build.log | head -40; tail -80 build.log; exit 1; }
+      - name: Add MMPBSA.py
+        run: |
+          M=ambertools26_src/AmberTools/src/mmpbsa_py
+          cp "$M/MMPBSA.py" ambertools-linux/bin/
+          cp -r "$M/MMPBSA_mods" ambertools-linux/bin/
+          ls ambertools-linux/bin/mmpbsa_py_energy ambertools-linux/bin/sander
+      - name: MMPBSA.py inputs
+        run: |
+          export AMBERHOME="$GITHUB_WORKSPACE/ambertools-linux"
+          bash smoke/mmpbsa/make_inputs.sh "$GITHUB_WORKSPACE/mmpbsa-in"
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: mmpbsa
+          create-args: python=3.11 parmed numpy
+      - name: MMPBSA.py check
+        shell: bash -el {0}
+        run: python smoke/mmpbsa/run_mmpbsa.py "$GITHUB_WORKSPACE/ambertools-linux" "$GITHUB_WORKSPACE/mmpbsa-in" "$GITHUB_WORKSPACE/mmpbsa-out"
+      - name: Upload MMPBSA.py outputs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: mmpbsa-linux
+          path: |
+            mmpbsa-in
+            mmpbsa-out
+          if-no-files-found: ignore
+
+  compare:
+    needs: [build, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: mmpbsa-windows
+          path: win
+      - uses: actions/download-artifact@v5
+        with:
+          name: mmpbsa-linux
+          path: lin
+      - name: The topologies tleap wrote are the same
+        run: |
+          for f in complex receptor ligand; do
+            diff <(grep -v '^%VERSION' win/mmpbsa-in/$f.prmtop | tr -d '\r') <(grep -v '^%VERSION' lin/mmpbsa-in/$f.prmtop) > /dev/null \
+              && echo "$f.prmtop identical" || { echo "$f.prmtop differs"; exit 1; }
+          done
+      - name: MMPBSA.py results, Windows vs Linux
+        run: python3 smoke/mmpbsa/compare.py win/mmpbsa-out lin/mmpbsa-out

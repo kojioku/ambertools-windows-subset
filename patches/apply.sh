@@ -58,4 +58,26 @@ if ! grep -q '__MINGW32__' "$LI"; then
   test "$(grep -c '__MINGW32__' "$LI")" -eq 2
 fi
 
+# MMPBSA.py for Windows. AmberTools turns mmpbsa_py off with the other Python
+# programs when BUILD_PYTHON is off; this subset keeps BUILD_PYTHON off (it does
+# not install Python packages) but wants mmpbsa_py_energy / mmpbsa_py_nabnmode
+# built, and ships MMPBSA.py itself as files (see the Package step). Take
+# mmpbsa_py out of that list only.
+WT=ambertools26_src/cmake/WhichTools.cmake
+if grep -q 'Python programs are disabled" pysander pytraj pymsmt mmpbsa_py parmed' "$WT"; then
+  sed -i 's/"Python programs are disabled" pysander pytraj pymsmt mmpbsa_py parmed/"Python programs are disabled" pysander pytraj pymsmt parmed/' "$WT"
+fi
+grep -n 'Python programs are disabled' "$WT"
+! grep 'Python programs are disabled' "$WT" | grep -q mmpbsa_py
+
+# MMPBSA.py looks for its programs as AMBERHOME/bin/<name> with no extension,
+# which on Windows is <name>.exe: accept that (Windows starts "sander" as
+# sander.exe, so the path it returns works as it is).
+FP=$SRC/mmpbsa_py/MMPBSA_mods/findprogs.py
+if ! grep -q "filename + '.exe'" "$FP"; then
+  test "$(grep -c '^      return os.path.exists(filename) and os.access(filename, os.X_OK)$' "$FP")" -eq 1
+  sed -i "s/^      return os.path.exists(filename) and os.access(filename, os.X_OK)$/      if os.name == 'nt' and not os.path.exists(filename) and os.path.exists(filename + '.exe'):\n         filename = filename + '.exe'\n      return os.path.exists(filename) and os.access(filename, os.X_OK)/" "$FP"
+  grep -n -B1 -A3 "filename + '.exe'" "$FP"
+fi
+
 echo "patches applied"

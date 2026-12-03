@@ -18,6 +18,12 @@ minimal set of tools and tests it.
   sqm, leap, cpptraj and the libraries they need (sander, pbsa, sff, rism, quick, cew,
   libdlfind, emil, sebomd, cifparse, lib, etc). cpptraj's licence and the copyright of the
   internal netCDF it links are in `licenses/cpptraj` and `licenses/netcdf` of the archive
+- MMPBSA.py: `mmpbsa_py_energy` (with nabc) is built, and `MMPBSA.py` with its
+  `MMPBSA_mods` is copied into `bin/` as files (BUILD_PYTHON stays off). It runs with
+  the user's Python (needs parmed and numpy): `python %AMBERHOME%\bin\MMPBSA.py ...`
+  with `AMBERHOME` set. Two source changes (`patches/apply.sh`): mmpbsa_py is taken out of
+  the "Python programs are disabled" list, and MMPBSA.py's program lookup accepts
+  `<name>.exe`
 - NetCDF: the copy bundled with AmberTools (netcdf-c 4.6.1, netcdf-fortran 4.4.4), not
   MSYS2's. MSYS2's netcdf pulls in HDF5, curl and the AWS SDK (about 40 DLLs), and
   teLeap then failed to start with a missing entry point (0xC0000139)
@@ -36,6 +42,15 @@ Checked on 2026-10-21 (run 39470825489) against the same AmberTools source built
 Linux: `peptide.prmtop`, `peptide_solv.prmtop`, both `.inpcrd`, `lig.mol2` (AM1-BCC
 charges, total 0.0030), `lig.frcmod` and `lig.prmtop` are identical once line endings
 (Windows writes CRLF) and the `%VERSION` date line are set aside.
+
+## MMPBSA.py check
+
+`smoke/mmpbsa/` builds a small receptor / ligand pair in tleap and runs MMPBSA.py three
+ways with a Windows Python (conda-forge parmed, numpy) and PATH cut down to `bin\` and
+System32: GB (mmpbsa_py_energy), PB (mmpbsa_py_energy) and GB with per-residue
+decomposition (sander). The `linux` job builds the same source, patches and tool list on
+Ubuntu and runs the same check; the `compare` job requires the topologies and every
+numeric line of the results to be identical.
 
 ## Running it
 
