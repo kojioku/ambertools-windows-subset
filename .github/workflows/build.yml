@@ -219,7 +219,11 @@ jobs:
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/MMPBSA_mods/main.py"
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/licenses/mingw/fftw/COPYING"
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/licenses/mingw/nlopt/COPYING.LGPL-2.1"
-          ! unzip -l ambertools26-win64-subset.zip | grep -q "__pycache__"
+          # (not "! cmd": errexit ignores a negated command, so that check never stopped anything.
+          # The AmberTools tarball itself carries __pycache__ under dat/SIRAH; only ours count.)
+          if unzip -l ambertools26-win64-subset.zip | grep -q "bin/MMPBSA_mods/__pycache__"; then
+            echo "MMPBSA_mods/__pycache__ in the zip"; exit 1
+          fi
           # the DLLs whose licence texts licenses_extra/ carries must be the versions they were taken for
           grep -q "mingw-w64-ucrt-x86_64-fftw 3.3.11-" ambertools-win/licenses/mingw/DLLS.txt
           grep -q "mingw-w64-ucrt-x86_64-nlopt 2.11.0-" ambertools-win/licenses/mingw/DLLS.txt
