@@ -21,9 +21,11 @@ minimal set of tools and tests it.
 - MMPBSA.py: `mmpbsa_py_energy` (with nabc) is built, and `MMPBSA.py` with its
   `MMPBSA_mods` is copied into `bin/` as files (BUILD_PYTHON stays off). It runs with
   the user's Python (needs parmed and numpy): `python %AMBERHOME%\bin\MMPBSA.py ...`
-  with `AMBERHOME` set. Two source changes (`patches/apply.sh`): mmpbsa_py is taken out of
-  the "Python programs are disabled" list, and MMPBSA.py's program lookup accepts
-  `<name>.exe`
+  with `AMBERHOME` set. Source changes (`patches/apply.sh`): mmpbsa_py is taken out of
+  the "Python programs are disabled" list; mmpbsa_py_energy / mmpbsa_py_nabnmode get the
+  MinGW getline header; MMPBSA.py's program lookup accepts `<name>.exe`; and
+  `Calculation.run` closes the stderr file it opened (upstream closed stdout twice, which
+  Linux tolerates but Windows does not: the clean-up could not remove the open file)
 - NetCDF: the copy bundled with AmberTools (netcdf-c 4.6.1, netcdf-fortran 4.4.4), not
   MSYS2's. MSYS2's netcdf pulls in HDF5, curl and the AWS SDK (about 40 DLLs), and
   teLeap then failed to start with a missing entry point (0xC0000139)

@@ -83,6 +83,17 @@ endif()
 CMK
 fi
 
+# Calculation.run closes the stdout file twice and never the stderr one
+# ("if own_handlee: process_stdout.close()"). Linux removes an open file anyway;
+# Windows refuses, and MMPBSA.py stopped at its clean-up (run 47010469017:
+# WinError 32 on _MMPBSA_ligand_gb.mdout.0). Close the stderr file.
+CA=$SRC/mmpbsa_py/MMPBSA_mods/calculation.py
+if grep -q '^         if own_handlee: process_stdout.close()$' "$CA"; then
+  test "$(grep -c '^         if own_handlee: process_stdout.close()$' "$CA")" -eq 1
+  sed -i 's/^         if own_handlee: process_stdout.close()$/         if own_handlee: process_stderr.close()/' "$CA"
+fi
+grep -n 'if own_handlee: process_stderr.close()' "$CA"
+
 # MMPBSA.py looks for its programs as AMBERHOME/bin/<name> with no extension,
 # which on Windows is <name>.exe: accept that (Windows starts "sander" as
 # sander.exe, so the path it returns works as it is).
