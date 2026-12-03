@@ -199,6 +199,11 @@ jobs:
               "Source: the AmberTools tarball named in README-build.md, AmberTools/src/cpptraj." \
               > ambertools-win/licenses/cpptraj/LICENSE-cpptraj.txt
           fi
+          # fftw (GPL-2.0-or-later) and nlopt (LGPL-2.1-or-later): MSYS2 installs no
+          # licence files for them, so bundle_dlls.sh finds none. The texts are kept in
+          # this repository (licenses_extra/, from the upstream sources of the same
+          # versions as the DLLs; see licenses_extra/README.md).
+          cp -r licenses_extra/mingw/fftw licenses_extra/mingw/nlopt ambertools-win/licenses/mingw/
           find ambertools26_src/AmberTools/src -maxdepth 3 -path '*netcdf*' \
             \( -iname 'COPYRIGHT*' -o -iname 'LICENSE*' \) -exec cp --parents {} ambertools-win/licenses/netcdf/ \;
           ls -R ambertools-win/licenses/cpptraj ambertools-win/licenses/netcdf
@@ -212,6 +217,12 @@ jobs:
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/mmpbsa_py_energy.exe"
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/MMPBSA.py"
           unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/bin/MMPBSA_mods/main.py"
+          unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/licenses/mingw/fftw/COPYING"
+          unzip -l ambertools26-win64-subset.zip | grep -q "ambertools-win/licenses/mingw/nlopt/COPYING.LGPL-2.1"
+          ! unzip -l ambertools26-win64-subset.zip | grep -q "__pycache__"
+          # the DLLs whose licence texts licenses_extra/ carries must be the versions they were taken for
+          grep -q "mingw-w64-ucrt-x86_64-fftw 3.3.11-" ambertools-win/licenses/mingw/DLLS.txt
+          grep -q "mingw-w64-ucrt-x86_64-nlopt 2.11.0-" ambertools-win/licenses/mingw/DLLS.txt
           ls -la ambertools26-win64-subset.zip
 
       - uses: actions/upload-artifact@v5

@@ -27,6 +27,7 @@ def main():
     amberhome, inputs, out = (Path(a).resolve() for a in sys.argv[1:4])
     env = dict(os.environ)
     env["AMBERHOME"] = str(amberhome)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"      # this runs inside the package: leave no __pycache__
     system = ([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), d) for d in ("System32", "")]
               if os.name == "nt" else ["/usr/bin", "/bin"])
     env["PATH"] = os.pathsep.join([str(amberhome / "bin")] + system)
