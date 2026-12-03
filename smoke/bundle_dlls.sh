@@ -22,14 +22,21 @@ done
 # anything outside Windows itself is still missing.
 L="$(dirname "$B")/lib"
 sysdir=/c/Windows/System32
+# The folder listings are read once into variables: "ls | grep -q" stops reading
+# at the first match, ls then dies of SIGPIPE and, under pipefail, the found DLL
+# counts as missing (run 47007257475: "teLeap.exe imports KERNEL32.dll, found
+# neither in bin/ nor in Windows").
+sys_names=$(ls "$sysdir" | tr 'A-Z' 'a-z')
+test -n "$sys_names"
+bin_names() { ls "$B" | tr 'A-Z' 'a-z'; }
 for pass in 1 2 3 4 5; do
   new=0
   for f in "$B"/*.exe "$B"/*.dll "$B"/wrapped_progs/*.exe; do
     while read -r name; do
       lower=$(echo "$name" | tr 'A-Z' 'a-z')
       [[ $lower == api-ms-win-* || $lower == ext-ms-* ]] && continue
-      ls "$B" | tr 'A-Z' 'a-z' | grep -qxF "$lower" && continue
-      ls "$sysdir" 2>/dev/null | tr 'A-Z' 'a-z' | grep -qxF "$lower" && continue
+      grep -qxF "$lower" <<<"$(bin_names)" && continue
+      grep -qxF "$lower" <<<"$sys_names" && continue
       for src in "$L/$name" /ucrt64/bin/"$name"; do
         if [[ -e "$src" ]]; then cp "$src" "$B/"; echo "bundled $name (from $(dirname "$src"), by import table)"; new=1; break; fi
       done
@@ -42,8 +49,8 @@ for f in "$B"/*.exe "$B"/*.dll "$B"/wrapped_progs/*.exe; do
   while read -r name; do
     lower=$(echo "$name" | tr 'A-Z' 'a-z')
     [[ $lower == api-ms-win-* || $lower == ext-ms-* ]] && continue
-    ls "$B" | tr 'A-Z' 'a-z' | grep -qxF "$lower" && continue
-    ls "$sysdir" 2>/dev/null | tr 'A-Z' 'a-z' | grep -qxF "$lower" && continue
+    grep -qxF "$lower" <<<"$(bin_names)" && continue
+    grep -qxF "$lower" <<<"$sys_names" && continue
     echo "MISSING: $(basename "$f") imports $name, found neither in bin/ nor in Windows"; missing=1
   done < <(objdump -p "$f" 2>/dev/null | sed -n 's/^\s*DLL Name: //p')
 done
