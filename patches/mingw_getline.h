@@ -1,5 +1,6 @@
 /* POSIX getline() for MinGW, which does not provide it.
-   Force-included into the kmmd target only (see apply.sh); rism carries its
+   Force-included into the kmmd, mmpbsa_py_energy and mmpbsa_py_nabnmode targets only
+   (see apply.sh); rism carries its
    own getline.c for the same reason, so this is kept out of every other
    target to avoid a duplicate definition. */
 #ifndef AT_MINGW_GETLINE_H

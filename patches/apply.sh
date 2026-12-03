@@ -70,6 +70,19 @@ fi
 grep -n 'Python programs are disabled' "$WT"
 ! grep 'Python programs are disabled' "$WT" | grep -q mmpbsa_py
 
+# mmpbsa_py_energy and mmpbsa_py_nabnmode call getline() too (run 47003614185:
+# "implicit declaration of function 'getline'"); give them the same header.
+cp "$HERE/mingw_getline.h" "$SRC/mmpbsa_py/mingw_getline.h"
+if ! grep -q mingw_getline "$SRC/mmpbsa_py/CMakeLists.txt"; then
+  cat >> "$SRC/mmpbsa_py/CMakeLists.txt" <<'CMK'
+
+if(MINGW)
+	target_compile_options(mmpbsa_py_energy PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/mingw_getline.h)
+	target_compile_options(mmpbsa_py_nabnmode PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/mingw_getline.h)
+endif()
+CMK
+fi
+
 # MMPBSA.py looks for its programs as AMBERHOME/bin/<name> with no extension,
 # which on Windows is <name>.exe: accept that (Windows starts "sander" as
 # sander.exe, so the path it returns works as it is).
